@@ -758,7 +758,21 @@ el("token").value = ls("acris.token") || "";
 el("token").addEventListener("change", function(e){ ls("acris.token", e.target.value.trim() || null); });
 
 render();
-if(/[?&]demo=1/.test(window.location.search)) loadDemo();
+
+/* Deep link: ?boro=2&block=4329&lot=22 fills the form and searches on load. */
+(function(){
+  var q = window.location.search;
+  if(/[?&]demo=1/.test(q)){ loadDemo(); return; }
+  function pick(name){
+    var m = q.match(new RegExp("[?&]" + name + "=([^&]*)"));
+    return m ? decodeURIComponent(m[1]).replace(/[^0-9]/g,"") : "";
+  }
+  var b = pick("boro") || pick("borough"), bl = pick("block"), lt = pick("lot");
+  if(!(b && bl && lt)) return;
+  if(!BOROS[b]) return;
+  el("boro").value = b; el("block").value = bl; el("lot").value = lt;
+  runSearch();
+})();
 </script>
 </body>
 </html>
