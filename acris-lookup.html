@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACRIS Lot Lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: single column, pinned search header, stacked record cards. No horizontal scroll. */
+:root{
+  --plum:#2D1B3D;
+  --bg:#FAF7F8;
+  --surface:#FFFFFF;
+  --surface-2:#F3EDF1;
+  --ink:#2D1B3D;
+  --ink-2:#6B5B74;
+  --line:#E4DAE1;
+  --accent:#E0567A;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#FCEBF0;
+  --good:#1F7A52; --good-bg:#E3F3EB;
+  --warn:#8A5A0B; --warn-bg:#FBEFD9;
+  --crit:#A32336; --crit-bg:#FBE6E9;
+  --display:"Spectral",Georgia,"Times New Roman",serif;
+  --body:"Public Sans","Helvetica Neue",Arial,sans-serif;
+  --r:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1A1020; --surface:#241630; --surface-2:#2F1F3D;
+    --ink:#F5EEF2; --ink-2:#B9A6C2; --line:#3D2A4C;
+    --accent:#F2789A; --accent-ink:#27142F; --accent-soft:#3A1E2C;
+    --good:#6FD3A2; --good-bg:#163D2B;
+    --warn:#E8B562; --warn-bg:#3D2E12;
+    --crit:#F58A9C; --crit-bg:#42161F;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1A1020; --surface:#241630; --surface-2:#2F1F3D;
+  --ink:#F5EEF2; --ink-2:#B9A6C2; --line:#3D2A4C;
+  --accent:#F2789A; --accent-ink:#27142F; --accent-soft:#3A1E2C;
+  --good:#6FD3A2; --good-bg:#163D2B;
+  --warn:#E8B562; --warn-bg:#3D2E12;
+  --crit:#F58A9C; --crit-bg:#42161F;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--body); font-size:16px; line-height:1.5;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 64px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+a{color:var(--accent)}
+button{font-family:var(--body);font-size:1rem;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- header ---- */
+header{padding:28px 0 12px}
+.eyebrow{font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1{font-size:1.9rem;font-weight:700;letter-spacing:-.015em;margin:.25rem 0 .3rem}
+.sub{color:var(--ink-2);font-size:.93rem;margin:0}
+
+/* ---- search ---- */
+form.search{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:14px;margin:18px 0 14px;display:flex;flex-direction:column;gap:10px;
+}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 92px;min-width:0}
+.field.wide{flex:1 1 100%}
+label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
+input,select{
+  font-family:var(--body);font-size:1rem;color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0;
+}
+input[inputmode="numeric"]{font-variant-numeric:tabular-nums}
+.btn{
+  background:var(--accent);color:var(--accent-ink);border:none;border-radius:8px;
+  padding:11px 16px;font-weight:700;letter-spacing:.01em;
+}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);font-weight:600}
+.btn.tiny{padding:6px 10px;font-size:.82rem}
+
+/* ---- tiles ---- */
+#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(min-width:560px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.tile .n{font-family:var(--display);font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.tile .k{font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);font-weight:600;margin-top:4px}
+.tile .note{font-size:.76rem;color:var(--ink-2);margin-top:3px}
+
+/* ---- filters ---- */
+#filters:not(:empty){background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{
+  background:var(--surface-2);color:var(--ink);border:1px solid var(--line);
+  border-radius:999px;padding:6px 11px;font-size:.82rem;font-weight:600;
+}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip .c{opacity:.7;font-variant-numeric:tabular-nums}
+
+/* ---- cards ---- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.card-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.card h3{font-size:1.04rem;font-weight:600;line-height:1.3;flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.pill{
+  flex:0 0 auto;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  padding:4px 9px;border-radius:999px;white-space:nowrap;
+}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.crit{background:var(--crit-bg);color:var(--crit)}
+.pill.flat{background:var(--surface-2);color:var(--ink-2)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:9px;font-size:.86rem;color:var(--ink-2)}
+.meta b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.amt{font-family:var(--display);font-size:1.12rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+details.parties{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+details.parties summary{font-size:.82rem;font-weight:600;color:var(--accent);cursor:pointer;list-style:none}
+details.parties summary::-webkit-details-marker{display:none}
+details.parties summary::before{content:"▸";display:inline-block;margin-right:6px}
+details.parties[open] summary::before{content:"▾"}
+.party{font-size:.87rem;margin-top:7px;overflow-wrap:break-word}
+.party .t{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:700}
+.party .a{color:var(--ink-2);font-size:.8rem}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.links a{font-size:.82rem;font-weight:600;text-decoration:none;border-bottom:1px solid var(--accent-soft)}
+
+/* ---- notices ---- */
+.notice{border-radius:var(--r);padding:12px 14px;margin:14px 0;font-size:.88rem;border:1px solid}
+.notice.err{background:var(--crit-bg);border-color:var(--crit);color:var(--crit)}
+.notice.warn{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.notice.demo{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.notice b{font-weight:700}
+.notice code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85em}
+.empty{text-align:center;color:var(--ink-2);padding:34px 14px;font-size:.92rem}
+.empty .big{font-family:var(--display);font-size:1.2rem;color:var(--ink);display:block;margin-bottom:6px}
+
+/* ---- footer panels ---- */
+details.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:10px}
+details.panel summary{font-weight:600;padding:2px 0;font-size:.9rem;cursor:pointer;color:var(--ink)}
+details.panel .body{font-size:.85rem;color:var(--ink-2);margin-top:10px}
+details.panel .body p{margin:0 0 8px}
+details.panel .body li{margin-bottom:5px}
+.ds{display:flex;gap:8px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+.ds label{flex:0 0 150px;text-transform:none;letter-spacing:0;font-size:.82rem;color:var(--ink)}
+.ds input{flex:1 1 110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84rem}
+.ds .st{font-size:.76rem;font-weight:700;flex:0 0 auto}
+.ds .st.ok{color:var(--good)} .ds .st.bad{color:var(--crit)}
+.wl{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.srnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">NYC Department of Finance · ACRIS</div>
+  <h1>ACRIS Lot Lookup</h1>
+  <p class="sub">Every document recorded against a single tax lot — deeds, mortgages, satisfactions, liens — joined from the city's open ACRIS tables and sorted newest first.</p>
+</header>
+
+<form class="search" id="f" autocomplete="off">
+  <div class="row">
+    <div class="field" style="flex:1 1 140px">
+      <label for="boro">Borough</label>
+      <select id="boro">
+        <option value="1">1 — Manhattan</option>
+        <option value="2">2 — Bronx</option>
+        <option value="3">3 — Brooklyn</option>
+        <option value="4">4 — Queens</option>
+        <option value="5">5 — Staten Island</option>
+      </select>
+    </div>
+    <div class="field"><label for="block">Block</label><input id="block" inputmode="numeric" placeholder="73"></div>
+    <div class="field"><label for="lot">Lot</label><input id="lot" inputmode="numeric" placeholder="1"></div>
+  </div>
+  <div class="row">
+    <button class="btn" type="submit" id="go" style="flex:1 1 auto">Look up lot</button>
+    <button class="btn ghost" type="button" id="demo" style="flex:0 0 auto">Sample</button>
+  </div>
+</form>
+
+<div id="notices"></div>
+<div id="tiles"></div>
+<div id="filters"></div>
+<div id="results"></div>
+
+<details class="panel" id="wlpanel">
+  <summary>Saved lots</summary>
+  <div class="body">
+    <p>Kept in this browser only. Nothing is sent anywhere.</p>
+    <div class="wl" id="wl"></div>
+  </div>
+</details>
+
+<details class="panel">
+  <summary>Data sources &amp; self-test</summary>
+  <div class="body">
+    <p>This tool reads four ACRIS tables published on NYC Open Data (Socrata). If a dataset is renamed or re-issued, correct its id here and search again — the values are remembered in this browser.</p>
+    <div id="dslist"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost tiny" type="button" id="test">Test all four</button>
+      <button class="btn ghost tiny" type="button" id="dsreset">Reset to defaults</button>
+    </div>
+    <p style="margin-top:12px"><label for="token" style="text-transform:none;letter-spacing:0;font-size:.85rem;color:var(--ink)">Socrata app token (optional — raises the rate limit)</label>
+    <input id="token" placeholder="not required" style="margin-top:4px"></p>
+  </div>
+</details>
+
+<details class="panel">
+  <summary>What this does and does not tell you</summary>
+  <div class="body">
+    <p><b>Not a title search.</b> ACRIS is the recording index. A clean-looking list here is not evidence of clear title, and the “open mortgages” figure is arithmetic on recorded document types, not a lien determination. For anything that turns on money, use a title company.</p>
+    <p><b>Coverage starts in 1966.</b> Documents recorded before 1966 are generally not in ACRIS. Staten Island / Richmond County coverage is less complete than the other four boroughs for older records.</p>
+    <p><b>Lot numbers move.</b> Condo units get their own lots, lots get merged and apportioned, and a document recorded against the old lot may not appear under the new one. If a building you expect looks thin, check the lot's history.</p>
+    <p><b>Amounts are as recorded.</b> <code>document_amt</code> is the figure on the instrument. Many deeds record $0 or $10, and that is not the sale price.</p>
+    <p><b>Unverified details.</b> The four dataset ids and the two <code>a836-acris.nyc.gov</code> link patterns were written from prior knowledge and not checked against the live services when this file was generated. Use the self-test above to confirm the datasets; if a document link 404s, the link pattern is what needs fixing, not your search.</p>
+  </div>
+</details>
+
+<p class="sub" style="margin-top:18px;font-size:.8rem">Source: NYC Open Data ACRIS tables, queried live from your browser. <span id="through"></span></p>
+
+</div>
+
+<script>
+"use strict";
+
+/* ---------------- config ---------------- */
+var DEFAULT_DS = {
+  legals:  {id:"8h5j-fqxa", label:"Real Property Legals"},
+  master:  {id:"bnx9-e6tj", label:"Real Property Master"},
+  parties: {id:"636b-3b5g", label:"Real Property Parties"},
+  codes:   {id:"7isb-wh4c", label:"Document Control Codes"}
+};
+var HOST = "https://data.cityofnewyork.us/resource/";
+var ACRIS_DETAIL = "https://a836-acris.nyc.gov/DS/DocumentSearch/DocumentDetail?doc_id=";
+var ACRIS_IMAGE  = "https://a836-acris.nyc.gov/DS/DocumentSearch/DocumentImageView?doc_id=";
+var BOROS = {1:"Manhattan",2:"Bronx",3:"Brooklyn",4:"Queens",5:"Staten Island"};
+
+/* ---------------- tiny store ---------------- */
+function ls(k, v){
+  try{
+    if(v === undefined) return window.localStorage.getItem(k);
+    if(v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v);
+  }catch(e){}
+  return null;
+}
+var DS = (function(){
+  var out = {}, saved = {};
+  try{ saved = JSON.parse(ls("acris.ds") || "{}") || {}; }catch(e){ saved = {}; }
+  Object.keys(DEFAULT_DS).forEach(function(k){
+    out[k] = {id: (typeof saved[k] === "string" && saved[k]) ? saved[k] : DEFAULT_DS[k].id, label: DEFAULT_DS[k].label};
+  });
+  return out;
+})();
+function saveDS(){
+  var o = {}; Object.keys(DS).forEach(function(k){ o[k] = DS[k].id; });
+  ls("acris.ds", JSON.stringify(o));
+}
+
+var S = {
+  boro:"1", block:"", lot:"",
+  loading:false, err:null, ran:false, demo:false,
+  docs:[], codes:{}, through:"",
+  classes:{}, active:{}, q:"", sort:"recorded_desc"
+};
+
+/* ---------------- helpers ---------------- */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function el(id){ return document.getElementById(id); }
+function chunk(a, n){ var o = []; for(var i=0;i<a.length;i+=n) o.push(a.slice(i,i+n)); return o; }
+function num(v){ var n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g,"")); return isFinite(n) ? n : 0; }
+function money(n){
+  if(!n) return "$0";
+  return "$" + Math.round(n).toLocaleString("en-US");
+}
+function shortMoney(n){
+  if(n >= 1e9) return "$" + (n/1e9).toFixed(1).replace(/\.0$/,"") + "B";
+  if(n >= 1e6) return "$" + (n/1e6).toFixed(1).replace(/\.0$/,"") + "M";
+  if(n >= 1e3) return "$" + Math.round(n/1e3) + "K";
+  return money(n);
+}
+function ymd(v){
+  if(!v) return "";
+  var m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[1] + "-" + m[2] + "-" + m[3]) : String(v).slice(0,10);
+}
+function pretty(v){
+  var d = ymd(v); if(!d) return "—";
+  var p = d.split("-"); var MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var mi = parseInt(p[1],10) - 1;
+  if(!(mi >= 0 && mi < 12)) return d;
+  return MO[mi] + " " + parseInt(p[2],10) + ", " + p[0];
+}
+function titleCase(s){
+  return String(s||"").toLowerCase().replace(/\b([a-z])/g, function(m,c){ return c.toUpperCase(); })
+    .replace(/\b(Llc|Lp|Llp|Inc|Nyc|Na|Usa|Fsb|Hdfc|Ucc|Crfn)\b/gi, function(m){ return m.toUpperCase(); });
+}
+
+/* ---------------- fetch ---------------- */
+function soda(datasetId, params){
+  var token = (ls("acris.token") || "").trim();
+  var qs = Object.keys(params).map(function(k){
+    return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+  }).join("&");
+  var url = HOST + datasetId + ".json?" + qs;
+  var opts = {headers:{"Accept":"application/json"}};
+  if(token) opts.headers["X-App-Token"] = token;
+  return fetch(url, opts).then(function(r){
+    return r.text().then(function(body){
+      if(!r.ok){
+        var msg = "HTTP " + r.status;
+        try{ var j = JSON.parse(body); if(j.message) msg += " — " + j.message; }catch(e){ if(body) msg += " — " + body.slice(0,180); }
+        var err = new Error(msg); err.status = r.status; throw err;
+      }
+      try{ return JSON.parse(body); }
+      catch(e){ throw new Error("Response was not JSON. First bytes: " + body.slice(0,120)); }
+    });
+  });
+}
+
+/* Numeric columns first; Socrata rejects numeric compare on text columns, so retry quoted. */
+function fetchLegals(boro, block, lot){
+  var bare  = "borough=" + boro + " AND block=" + block + " AND lot=" + lot;
+  var quoted = "borough='" + boro + "' AND block='" + block + "' AND lot='" + lot + "'";
+  function go(where){ return soda(DS.legals.id, {"$where":where, "$limit":2000}); }
+  return go(bare).catch(function(e){
+    if(e.status === 400) return go(quoted);
+    throw e;
+  });
+}
+function fetchByDocIds(datasetId, ids){
+  var groups = chunk(ids, 60);
+  return Promise.all(groups.map(function(g){
+    var list = g.map(function(id){ return "'" + String(id).replace(/'/g,"''") + "'"; }).join(",");
+    return soda(datasetId, {"$where":"document_id in(" + list + ")", "$limit":5000});
+  })).then(function(parts){
+    return parts.reduce(function(a,b){ return a.concat(b); }, []);
+  });
+}
+
+/* ---------------- classification ---------------- */
+function classify(d){
+  var t = (d.type_desc || d.doc_type || "").toUpperCase();
+  var cls = (d.class_desc || "").toUpperCase();
+  if(/SATISF|RELEAS|DISCHARG|TERMINAT|CANCEL/.test(t)) return {k:"good", t:"Released"};
+  if(/LIS PENDENS|FORECLOS|FEDERAL LIEN|TAX LIEN|NOTICE OF|JUDGM|VIOLAT/.test(t)) return {k:"crit", t:"Lien / notice"};
+  if(/MORTGAGE|MTGE|CONSOLIDAT|ASSIGNMENT OF MORT|SUBORDINAT|UCC/.test(t) || /MORTGAGE/.test(cls)) return {k:"warn", t:"Encumbrance"};
+  if(/DEED|CONVEY/.test(t) || /DEED|CONVEY/.test(cls)) return {k:"flat", t:"Conveyance"};
+  return {k:"flat", t:"Other"};
+}
+
+/* ---------------- search ---------------- */
+function runSearch(){
+  var boro = el("boro").value;
+  var block = el("block").value.replace(/[^0-9]/g,"");
+  var lot = el("lot").value.replace(/[^0-9]/g,"");
+  if(!block || !lot){
+    S.err = "Enter both a block and a lot number. Both are plain integers — for 1 Centre Street that is block 121, lot 1.";
+    S.ran = true; render(); return;
+  }
+  S.boro = boro; S.block = block; S.lot = lot;
+  S.loading = true; S.err = null; S.demo = false; S.ran = true;
+  S.docs = []; S.active = {}; S.q = "";
+  render();
+
+  var legals = [], master = [], parties = [];
+  fetchLegals(boro, block, lot).then(function(rows){
+    legals = rows || [];
+    var ids = [];
+    var seen = {};
+    legals.forEach(function(r){ if(r.document_id && !seen[r.document_id]){ seen[r.document_id] = 1; ids.push(r.document_id); } });
+    if(!ids.length) return null;
+    return Promise.all([
+      fetchByDocIds(DS.master.id, ids),
+      fetchByDocIds(DS.parties.id, ids),
+      soda(DS.codes.id, {"$limit":1000}).catch(function(){ return []; })
+    ]).then(function(res){
+      master = res[0] || []; parties = res[1] || [];
+      var codes = {};
+      (res[2] || []).forEach(function(c){
+        if(c.doc_type) codes[c.doc_type] = c;
+      });
+      S.codes = codes;
+      return true;
+    });
+  }).then(function(){
+    S.docs = join(legals, master, parties, S.codes);
+    S.loading = false;
+    buildClasses();
+    render();
+  }).catch(function(e){
+    S.loading = false;
+    S.err = e && e.message ? e.message : String(e);
+    render();
+  });
+}
+
+function join(legals, master, parties, codes){
+  var byId = {};
+  legals.forEach(function(L){
+    var id = L.document_id; if(!id) return;
+    if(!byId[id]) byId[id] = {document_id:id, legals:[], parties:[]};
+    byId[id].legals.push(L);
+  });
+  master.forEach(function(M){
+    var d = byId[M.document_id]; if(!d) return;
+    d.doc_type = M.doc_type || "";
+    d.crfn = M.crfn || "";
+    d.doc_date = M.document_date || "";
+    d.rec_date = M.recorded_datetime || "";
+    d.amt = num(M.document_amt);
+    d.pct = M.percent_trans || "";
+    d.reel = [M.reel_yr, M.reel_nbr, M.reel_pg].filter(Boolean).join("/");
+    d.good_through = M.good_through_date || "";
+    var c = codes[d.doc_type];
+    d.type_desc = (c && c.doc_type_description) || d.doc_type || "Unknown type";
+    d.class_desc = (c && c.class_code_description) || "Other";
+  });
+  parties.forEach(function(P){
+    var d = byId[P.document_id]; if(!d) return;
+    d.parties.push(P);
+  });
+  var out = Object.keys(byId).map(function(id){
+    var d = byId[id];
+    if(!d.type_desc){ d.type_desc = "Not in Master table"; d.class_desc = "Other"; d.amt = d.amt || 0; }
+    var L = d.legals[0] || {};
+    var unit = L.unit || L.addr_unit || L.unit_address || "";
+    d.addr = [L.street_number, L.street_name].filter(Boolean).join(" ").trim();
+    d.unit = unit;
+    d.prop_type = L.property_type || "";
+    d.lots = d.legals.map(function(x){ return [x.borough,x.block,x.lot].join("-"); });
+    d.status = classify(d);
+    var c = codes[d.doc_type];
+    d.p_labels = c ? {1:c.party1_type,2:c.party2_type,3:c.party3_type} : {};
+    d.parties.sort(function(a,b){ return String(a.party_type||"").localeCompare(String(b.party_type||"")); });
+    var gt = d.good_through || "";
+    if(gt > S.through) S.through = gt;
+    return d;
+  });
+  return out;
+}
+
+function buildClasses(){
+  var c = {};
+  S.docs.forEach(function(d){ var k = d.class_desc || "Other"; c[k] = (c[k]||0) + 1; });
+  S.classes = c;
+}
+
+/* ---------------- filter + sort ---------------- */
+function visible(){
+  var act = Object.keys(S.active).filter(function(k){ return S.active[k]; });
+  var q = S.q.trim().toLowerCase();
+  var out = S.docs.filter(function(d){
+    if(act.length && act.indexOf(d.class_desc || "Other") === -1) return false;
+    if(q){
+      var hay = (d.type_desc + " " + d.crfn + " " + d.addr + " " + d.document_id + " " +
+        d.parties.map(function(p){ return p.name || ""; }).join(" ")).toLowerCase();
+      if(hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  out.sort(function(a,b){
+    if(S.sort === "amount_desc") return (b.amt||0) - (a.amt||0);
+    if(S.sort === "recorded_asc") return String(a.rec_date||"").localeCompare(String(b.rec_date||""));
+    return String(b.rec_date||"").localeCompare(String(a.rec_date||""));
+  });
+  return out;
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  renderNotices();
+  renderTiles();
+  renderFilters();
+  renderResults();
+  renderDS();
+  renderWL();
+  el("go").disabled = S.loading;
+  el("go").textContent = S.loading ? "Searching…" : "Look up lot";
+  el("through").textContent = S.through ? ("Data current through " + pretty(S.through) + ".") : "";
+}
+
+function renderNotices(){
+  var h = "";
+  if(S.demo){
+    h += '<div class="notice demo"><b>Sample data.</b> These six records are hand-written examples so you can see the layout, not anything recorded in ACRIS. Enter a real block and lot to query the live tables.</div>';
+  }
+  if(S.err){
+    h += '<div class="notice err"><b>The query failed.</b> ' + esc(S.err) +
+         '<br><br>If this says the dataset was not found, the id has changed — correct it under <b>Data sources &amp; self-test</b> below. ' +
+         'If it mentions a column, the table\'s schema changed. A <code>403</code> or a network failure usually means the browser blocked the request.</div>';
+  }
+  el("notices").innerHTML = h;
+}
+
+function renderTiles(){
+  if(!S.docs.length){ el("tiles").innerHTML = ""; return; }
+  var d = S.docs;
+  var conv = d.filter(function(x){ return x.status.t === "Conveyance"; });
+  var mtg  = d.filter(function(x){ return /MORTGAGE|MTGE/.test((x.type_desc||"").toUpperCase()) && !/SATISF|ASSIGN|RELEAS|CONSOLIDAT/.test((x.type_desc||"").toUpperCase()); });
+  var sat  = d.filter(function(x){ return /SATISF|RELEAS|DISCHARG/.test((x.type_desc||"").toUpperCase()); });
+  var mtgSum = mtg.reduce(function(a,x){ return a + (x.amt||0); }, 0);
+  var years = d.map(function(x){ return ymd(x.rec_date).slice(0,4); }).filter(Boolean).sort();
+  var span = years.length ? (years[0] === years[years.length-1] ? years[0] : years[0] + "–" + years[years.length-1]) : "—";
+  var open = Math.max(0, mtg.length - sat.length);
+  el("tiles").innerHTML =
+    tile(d.length, "Documents", BOROS[S.boro] + " " + S.block + "/" + S.lot) +
+    tile(span, "Recorded", years.length + " dated records") +
+    tile(conv.length, "Conveyances", "deeds and transfers") +
+    tile(open, "Open mortgages", mtg.length + " recorded · " + shortMoney(mtgSum));
+}
+function tile(n, k, note){
+  return '<div class="tile"><div class="n">' + esc(n) + '</div><div class="k">' + esc(k) + '</div>' +
+    (note ? '<div class="note">' + esc(note) + '</div>' : "") + '</div>';
+}
+
+function renderFilters(){
+  if(!S.docs.length){ el("filters").innerHTML = ""; return; }
+  var keys = Object.keys(S.classes).sort(function(a,b){ return S.classes[b] - S.classes[a]; });
+  var chips = keys.map(function(k){
+    return '<button class="chip" type="button" data-cls="' + esc(k) + '" aria-pressed="' + (S.active[k] ? "true" : "false") + '">' +
+      esc(titleCase(k)) + ' <span class="c">' + S.classes[k] + '</span></button>';
+  }).join("");
+  el("filters").innerHTML =
+    '<div class="chips">' + chips + '</div>' +
+    '<div class="row" style="margin-top:10px">' +
+      '<div class="field wide"><label for="q">Search parties, address or CRFN</label><input id="q" value="' + esc(S.q) + '" placeholder="e.g. a lender or an owner name"></div>' +
+    '</div>' +
+    '<div class="row" style="margin-top:8px;align-items:flex-end">' +
+      '<div class="field" style="flex:1 1 180px"><label for="sort">Sort</label><select id="sort">' +
+        opt("recorded_desc","Recorded — newest first") + opt("recorded_asc","Recorded — oldest first") + opt("amount_desc","Amount — highest first") +
+      '</select></div>' +
+      '<button class="btn ghost tiny" type="button" id="csv" style="flex:0 0 auto">Copy as CSV</button>' +
+      '<button class="btn ghost tiny" type="button" id="save" style="flex:0 0 auto">Save lot</button>' +
+    '</div>';
+  el("q").addEventListener("input", function(e){ S.q = e.target.value; renderResults(); });
+  el("sort").addEventListener("change", function(e){ S.sort = e.target.value; renderResults(); });
+  el("csv").addEventListener("click", copyCSV);
+  el("save").addEventListener("click", saveLot);
+  Array.prototype.forEach.call(el("filters").querySelectorAll(".chip"), function(b){
+    b.addEventListener("click", function(){
+      var k = b.getAttribute("data-cls");
+      S.active[k] = !S.active[k];
+      b.setAttribute("aria-pressed", S.active[k] ? "true" : "false");
+      renderResults();
+    });
+  });
+}
+function opt(v, t){ return '<option value="' + v + '"' + (S.sort === v ? " selected" : "") + '>' + esc(t) + "</option>"; }
+
+function renderResults(){
+  var box = el("results");
+  if(S.loading){ box.innerHTML = '<div class="empty"><span class="big">Querying ACRIS…</span>Legals, then Master and Parties for each document found.</div>'; return; }
+  if(!S.ran){
+    box.innerHTML = '<div class="empty"><span class="big">Enter a borough, block and lot</span>Or tap <b>Sample</b> to see the layout with example records.</div>';
+    return;
+  }
+  if(S.err){ box.innerHTML = ""; return; }
+  if(!S.docs.length){
+    box.innerHTML = '<div class="empty"><span class="big">No documents for ' + esc(BOROS[S.boro] + " block " + S.block + ", lot " + S.lot) + '</span>' +
+      'The lot may not exist, may have been merged or apportioned into different lot numbers, or may genuinely have nothing recorded since 1966. ' +
+      'Condo units carry their own lot numbers, usually in the 1000s.</div>';
+    return;
+  }
+  var list = visible();
+  if(!list.length){
+    box.innerHTML = '<div class="empty"><span class="big">Nothing matches those filters</span>' + S.docs.length + ' documents on this lot. Clear a filter chip or the search box.</div>';
+    return;
+  }
+  box.innerHTML = '<p class="sub" style="font-size:.82rem;margin:0 0 10px">Showing ' + list.length + ' of ' + S.docs.length + ' documents</p>' +
+    list.map(card).join("");
+}
+
+function card(d){
+  var pl = d.parties.map(function(p){
+    var lbl = d.p_labels[p.party_type] || ("Party " + (p.party_type || "?"));
+    var addr = [p.address_1, p.address_2, [p.city, p.state].filter(Boolean).join(", "), p.zip].filter(Boolean).join(" · ");
+    return '<div class="party"><div class="t">' + esc(titleCase(lbl)) + '</div>' +
+      esc(titleCase(p.name || "(no name recorded)")) +
+      (addr ? '<div class="a">' + esc(titleCase(addr)) + "</div>" : "") + "</div>";
+  }).join("");
+  var where = [d.addr ? titleCase(d.addr) : "", d.unit ? "Unit " + d.unit : ""].filter(Boolean).join(", ");
+  var multi = d.lots.length > 1 ? (" · covers " + d.lots.length + " lots") : "";
+  return '<article class="card">' +
+    '<div class="card-top"><h3>' + esc(titleCase(d.type_desc)) + '</h3>' +
+      '<span class="pill ' + d.status.k + '">' + esc(d.status.t) + "</span></div>" +
+    '<div class="meta">' +
+      '<span>Recorded <b>' + esc(pretty(d.rec_date)) + "</b></span>" +
+      (d.doc_date ? '<span>Dated <b>' + esc(pretty(d.doc_date)) + "</b></span>" : "") +
+      (d.amt ? '<span class="amt">' + esc(money(d.amt)) + "</span>" : "") +
+    "</div>" +
+    (where || multi ? '<div class="meta"><span>' + esc(where || "No address in Legals") + esc(multi) + "</span></div>" : "") +
+    '<div class="meta">' +
+      (d.crfn ? "<span>CRFN <b>" + esc(d.crfn) + "</b></span>" : "") +
+      (d.reel ? "<span>Reel <b>" + esc(d.reel) + "</b></span>" : "") +
+      (d.pct && d.pct !== "100" ? "<span>Share <b>" + esc(d.pct) + "%</b></span>" : "") +
+    "</div>" +
+    (pl ? '<details class="parties"><summary>' + d.parties.length + " part" + (d.parties.length === 1 ? "y" : "ies") + "</summary>" + pl + "</details>" : "") +
+    '<div class="links">' +
+      '<a href="' + esc(ACRIS_DETAIL + encodeURIComponent(d.document_id)) + '" target="_blank" rel="noopener">Document detail ↗</a>' +
+      '<a href="' + esc(ACRIS_IMAGE + encodeURIComponent(d.document_id)) + '" target="_blank" rel="noopener">Scanned image ↗</a>' +
+    "</div>" +
+  "</article>";
+}
+
+/* ---------------- CSV ---------------- */
+function copyCSV(){
+  var rows = [["document_id","crfn","doc_type","type_desc","class_desc","recorded","dated","amount","address","unit","lots","parties"]];
+  visible().forEach(function(d){
+    rows.push([d.document_id, d.crfn, d.doc_type, d.type_desc, d.class_desc, ymd(d.rec_date), ymd(d.doc_date),
+      d.amt || 0, d.addr, d.unit, d.lots.join(" "),
+      d.parties.map(function(p){ return (d.p_labels[p.party_type] || p.party_type) + ": " + (p.name||""); }).join(" | ")]);
+  });
+  var csv = rows.map(function(r){
+    return r.map(function(c){
+      var s = String(c == null ? "" : c);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+    }).join(",");
+  }).join("\n");
+  var btn = el("csv");
+  function done(msg){ btn.textContent = msg; setTimeout(function(){ btn.textContent = "Copy as CSV"; }, 1800); }
+  /* Try a real download first; fall back to the clipboard where downloads are blocked. */
+  try{
+    var blob = new Blob([csv], {type:"text/csv"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "acris-" + S.boro + "-" + S.block + "-" + S.lot + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    done("Downloaded");
+    return;
+  }catch(e){}
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(csv).then(function(){ done("Copied"); }, function(){ done("Copy blocked"); });
+  } else { done("Not available"); }
+}
+
+/* ---------------- saved lots ---------------- */
+function wlGet(){ try{ return JSON.parse(ls("acris.wl") || "[]") || []; }catch(e){ return []; } }
+function wlSet(a){ ls("acris.wl", JSON.stringify(a.slice(0,24))); }
+function saveLot(){
+  if(!S.block || !S.lot) return;
+  var key = S.boro + "-" + S.block + "-" + S.lot;
+  var a = wlGet().filter(function(x){ return x.key !== key; });
+  a.unshift({key:key, boro:S.boro, block:S.block, lot:S.lot, n:S.docs.length, addr:(S.docs[0] && S.docs[0].addr) || ""});
+  wlSet(a); renderWL();
+  var b = el("save"); b.textContent = "Saved"; setTimeout(function(){ b.textContent = "Save lot"; }, 1500);
+}
+function renderWL(){
+  var a = wlGet();
+  el("wl").innerHTML = a.length
+    ? a.map(function(x){
+        return '<button class="chip" type="button" data-wl="' + esc(x.key) + '">' +
+          esc((x.addr ? titleCase(x.addr) + " · " : "") + BOROS[x.boro] + " " + x.block + "/" + x.lot) +
+          ' <span class="c">' + (x.n || 0) + "</span></button>";
+      }).join("")
+    : '<span class="sub" style="font-size:.85rem">Nothing saved yet. Run a search and tap <b>Save lot</b>.</span>';
+  Array.prototype.forEach.call(el("wl").querySelectorAll("[data-wl]"), function(b){
+    b.addEventListener("click", function(){
+      var p = b.getAttribute("data-wl").split("-");
+      el("boro").value = p[0]; el("block").value = p[1]; el("lot").value = p[2];
+      el("wlpanel").open = false;
+      window.scrollTo({top:0, behavior:"smooth"});
+      runSearch();
+    });
+  });
+}
+
+/* ---------------- dataset panel ---------------- */
+function renderDS(){
+  var box = el("dslist");
+  if(box.getAttribute("data-built")) return;
+  box.setAttribute("data-built","1");
+  box.innerHTML = Object.keys(DS).map(function(k){
+    return '<div class="ds"><label for="ds-' + k + '">' + esc(DS[k].label) + '</label>' +
+      '<input id="ds-' + k + '" value="' + esc(DS[k].id) + '" spellcheck="false">' +
+      '<span class="st" id="st-' + k + '"></span></div>';
+  }).join("");
+  Object.keys(DS).forEach(function(k){
+    el("ds-" + k).addEventListener("change", function(e){
+      DS[k].id = e.target.value.trim(); saveDS(); el("st-" + k).textContent = "";
+    });
+  });
+}
+function selfTest(){
+  Object.keys(DS).forEach(function(k){
+    var s = el("st-" + k);
+    s.textContent = "…"; s.className = "st";
+    soda(DS[k].id, {"$limit":1}).then(function(rows){
+      s.textContent = Array.isArray(rows) ? "ok" : "odd"; s.className = "st ok";
+    }).catch(function(e){
+      s.textContent = (e.status === 404 ? "404" : "fail"); s.className = "st bad";
+      s.title = e.message || "";
+    });
+  });
+}
+
+/* ---------------- sample data ---------------- */
+function loadDemo(){
+  S.demo = true; S.ran = true; S.err = null; S.loading = false;
+  S.boro = "1"; S.block = "73"; S.lot = "1";
+  el("boro").value = "1"; el("block").value = "73"; el("lot").value = "1";
+  S.through = "2026-09-30T00:00:00.000";
+  function mk(id, type, cls, rec, dat, amt, parties){
+    var d = {document_id:id, crfn:"2024000" + id.slice(-6), doc_type:type.slice(0,4).toUpperCase(),
+      type_desc:type, class_desc:cls, rec_date:rec, doc_date:dat, amt:amt, pct:"100", reel:"",
+      addr:"120 BROADWAY", unit:"", prop_type:"O3", lots:["1-73-1"], good_through:"2026-09-30T00:00:00.000",
+      p_labels:{1:"Grantor/Seller", 2:"Grantee/Buyer"}, parties:parties, legals:[{}]};
+    d.status = classify(d);
+    return d;
+  }
+  function p(t, name, city){ return {party_type:t, name:name, city:city, state:"NY"}; }
+  S.docs = [
+    mk("2026011200421001","SATISFACTION OF MORTGAGE","MORTGAGES AND INSTRUMENTS","2026-04-18T00:00:00.000","2026-04-02T00:00:00.000",0,
+      [p("1","GREENPOINT CAPITAL BANK NA","New York"), p("2","120 BROADWAY HOLDINGS LLC","New York")]),
+    mk("2025083000912002","MORTGAGE","MORTGAGES AND INSTRUMENTS","2025-09-11T00:00:00.000","2025-08-29T00:00:00.000",48500000,
+      [p("1","120 BROADWAY HOLDINGS LLC","New York"), p("2","HARBORLINE TRUST COMPANY","Jersey City")]),
+    mk("2025083000912003","DEED","DEEDS AND OTHER CONVEYANCES","2025-09-11T00:00:00.000","2025-08-29T00:00:00.000",71250000,
+      [p("1","EQUITABLE CENTRE ASSOCIATES LP","New York"), p("2","120 BROADWAY HOLDINGS LLC","New York")]),
+    mk("2019042200118004","MORTGAGE","MORTGAGES AND INSTRUMENTS","2019-05-03T00:00:00.000","2019-04-19T00:00:00.000",32000000,
+      [p("1","EQUITABLE CENTRE ASSOCIATES LP","New York"), p("2","GREENPOINT CAPITAL BANK NA","New York")]),
+    mk("2014100700233005","LIS PENDENS","OTHER DOCUMENTS","2014-10-21T00:00:00.000","2014-10-06T00:00:00.000",0,
+      [p("1","CITY OF NEW YORK","New York"), p("2","EQUITABLE CENTRE ASSOCIATES LP","New York")]),
+    mk("1998061500047006","DEED","DEEDS AND OTHER CONVEYANCES","1998-07-02T00:00:00.000","1998-06-12T00:00:00.000",10,
+      [p("1","BROADWAY WHITEHALL CORP","New York"), p("2","EQUITABLE CENTRE ASSOCIATES LP","New York")])
+  ];
+  S.active = {}; S.q = "";
+  buildClasses();
+  render();
+}
+
+/* ---------------- wire up ---------------- */
+el("f").addEventListener("submit", function(e){ e.preventDefault(); runSearch(); });
+el("demo").addEventListener("click", loadDemo);
+el("test").addEventListener("click", selfTest);
+el("dsreset").addEventListener("click", function(){
+  Object.keys(DEFAULT_DS).forEach(function(k){
+    DS[k].id = DEFAULT_DS[k].id;
+    var i = el("ds-" + k); if(i) i.value = DS[k].id;
+    var s = el("st-" + k); if(s){ s.textContent = ""; s.className = "st"; }
+  });
+  saveDS();
+});
+el("token").value = ls("acris.token") || "";
+el("token").addEventListener("change", function(e){ ls("acris.token", e.target.value.trim() || null); });
+
+render();
+
+/* Deep link: ?boro=2&block=4329&lot=22 fills the form and searches on load. */
+(function(){
+  var q = window.location.search;
+  if(/[?&]demo=1/.test(q)){ loadDemo(); return; }
+  function pick(name){
+    var m = q.match(new RegExp("[?&]" + name + "=([^&]*)"));
+    return m ? decodeURIComponent(m[1]).replace(/[^0-9]/g,"") : "";
+  }
+  var b = pick("boro") || pick("borough"), bl = pick("block"), lt = pick("lot");
+  if(!(b && bl && lt)) return;
+  if(!BOROS[b]) return;
+  el("boro").value = b; el("block").value = bl; el("lot").value = lt;
+  runSearch();
+})();
+</script>
+</body>
+</html>
